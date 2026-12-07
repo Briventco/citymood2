@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ReaderActivityBeacon } from "@/app/components/ReaderActivityBeacon";
 import { StoryCard } from "@/app/components/StoryCard";
 import { categoryBySlug, getCategories, searchArticles } from "@/lib/content";
 import { site } from "@/config/site";
@@ -18,6 +19,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
   return (
     <main className="mx-auto max-w-cm px-(--cm-gutter) py-10">
+      {query && <ReaderActivityBeacon eventType="search" searchQuery={query} />}
       <Link href="/" className="text-sm font-bold underline">← Back to CityMood</Link>
       <div className="mt-5 border-t-[6px] border-cm-black pt-3">
         <p className="text-cm-kicker font-extrabold uppercase tracking-cm-caps">{site.name}</p>

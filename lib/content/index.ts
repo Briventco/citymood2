@@ -1,6 +1,8 @@
 import { site } from "@/config/site";
 import { mostReadSlugs } from "@/config/mostRead";
 import { buildHomepage } from "@/lib/homepage";
+import { hasReaderSignals, rankArticlesForReader } from "@/lib/reader/personalize";
+import type { ReaderProfile } from "@/lib/reader/profile";
 import { emptySource } from "./empty";
 import { seedSource } from "./seed";
 import { supabaseSource, getMostReadArticles as getSupabaseMostRead } from "@/server/content/supabase";
@@ -115,10 +117,44 @@ export async function getFrontPagePicks(now: Date = new Date()): Promise<FrontPa
   return seedSource.frontPage(now);
 }
 
-/** Everything the homepage shows, built with the DESIGN_SPEC §5 rules. */
-export async function getHomepage(now: Date = new Date()) {
-  const [articles, categories, picks] = await Promise.all([getArticles(now), getCategories(), getFrontPagePicks(now)]);
-  return { articles, categories, home: buildHomepage(articles, categories, picks) };
+/** Everything the homepage shows, built with the DESIGN_SPEC §5 rules and optional per-device personalization. */
+export async function getHomepage(now: Date = new Date(), reader?: ReaderProfile) {
+  const [articles, categories, picks, mostRead] = await Promise.all([
+    getArticles(now),
+    getCategories(),
+    getFrontPagePicks(now),
+    getMostRead(now),
+  ]);
+
+  const resolvedMostReadIds =
+    picks.mostReadIds.length > 0
+      ? picks.mostReadIds
+      : mostRead.length > 0
+        ? mostRead.map((a) => a.id)
+        : articles.slice(0, 4).map((a) => a.id);
+
+  if (hasReaderSignals(reader)) {
+    const ranked = rankArticlesForReader(articles, reader);
+    const keepEditorialLead = Boolean(
+      picks.leadId && reader.visit <= 1 && !reader.readIds.includes(picks.leadId),
+    );
+    const personalizedPicks: FrontPagePicks = {
+      leadId: keepEditorialLead ? picks.leadId : ranked.leadId,
+      topIds: picks.topIds.map((id) => (id && !reader.readIds.includes(id) ? id : null)),
+      mostReadIds: resolvedMostReadIds,
+    };
+    return {
+      articles: ranked.articles,
+      categories,
+      home: buildHomepage(ranked.articles, categories, personalizedPicks, { preserveOrder: true }),
+    };
+  }
+
+  return {
+    articles,
+    categories,
+    home: buildHomepage(articles, categories, { ...picks, mostReadIds: resolvedMostReadIds }),
+  };
 }
 
 /** The campaign for a slot running at `now` (the most recently started, if several overlap), or null for the house ad. */

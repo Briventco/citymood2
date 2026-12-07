@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ReaderActivityBeacon } from "@/app/components/ReaderActivityBeacon";
 import { StoryCard } from "@/app/components/StoryCard";
 import { categoryBySlug, getCategories, searchArticles } from "@/lib/content";
 
@@ -14,6 +15,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
   return (
     <main className="mx-auto max-w-cm px-(--cm-gutter) py-10">
+      <ReaderActivityBeacon eventType="category_visit" categorySlug={category.slug} />
       <Link href="/" className="text-sm font-bold underline">← Back to CityMood</Link>
       <div className="mt-5 border-t-[6px] border-cm-black pt-3">
         <p className="text-cm-kicker font-extrabold uppercase tracking-cm-caps">CityMood</p>
