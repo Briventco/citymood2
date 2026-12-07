@@ -24,7 +24,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   return (
     <article className="mx-auto max-w-cm px-(--cm-gutter) py-10">
-      <ArticleViewBeacon articleId={article.id} />
+      <ArticleViewBeacon articleId={article.id} categorySlug={article.category} tags={article.tags} />
       <Link href={category ? `/${category.slug}` : "/"} className="text-sm font-bold underline">← Back to {category?.name ?? "CityMood"}</Link>
       <header className="mt-5 max-w-4xl border-t-[6px] border-cm-black pt-3">
         {category && <p className="text-cm-kicker font-extrabold uppercase tracking-cm-caps">{category.name}</p>}

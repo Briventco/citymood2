@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 
+import { hasPermission } from "@/server/auth/permissions";
 import { requireStaff } from "@/server/auth/session";
 import { signOut } from "@/server/auth/actions";
 
@@ -44,6 +45,11 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             <Link className="flex min-h-12 items-center border-b border-cm-rule font-bold underline" href="/admin/ads">
               Advertising
             </Link>
+            {hasPermission(actor, "analytics:view") && (
+              <Link className="flex min-h-12 items-center border-b border-cm-rule font-bold underline" href="/admin/insights">
+                Audience insights
+              </Link>
+            )}
             <Link className="flex min-h-12 items-center border-b border-cm-rule font-bold underline" href="/admin/audit">
               Audit log
             </Link>

@@ -6,9 +6,15 @@ import { categoryHref } from "@/lib/urls";
 import { LatestRail } from "./components/LatestRail";
 import { MostRead } from "./components/MostRead";
 import { PeopleBand } from "./components/PeopleBand";
+import { ReaderActivityBeacon } from "./components/ReaderActivityBeacon";
 import { SectionHeader } from "./components/SectionHeader";
 import { StoryCard } from "./components/StoryCard";
 import { AdSlot } from "./components/shell/AdSlot";
+import { getReaderProfile } from "@/server/reader/session";
+
+// Render dynamically per request so every refresh rotates stories and reflects
+// this device's read history and category preferences.
+export const dynamic = "force-dynamic";
 
 // Homepage composition: DESIGN_SPEC.md §5.
 // The DOM follows the desktop order (1024px+). Below 1024px, `order-*` classes
@@ -17,14 +23,15 @@ import { AdSlot } from "./components/shell/AdSlot";
 
 const container = "mx-auto w-full max-w-cm px-(--cm-gutter)";
 
-async function loadHomepage() {
+async function loadHomepage(personalized: boolean) {
   const now = new Date();
-  const { categories, home } = await getHomepage(now);
+  const reader = personalized ? await getReaderProfile() : undefined;
+  const { categories, home } = await getHomepage(now, reader);
   return { now, categories, home };
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { home } = await loadHomepage();
+  const { home } = await loadHomepage(false);
   const image = home.lead?.image;
   // Without a lead image, app/opengraph-image.png (logo on black) applies.
   if (!image) return {};
@@ -118,7 +125,7 @@ function TopStories({ articles, categories }: { articles: Article[]; categories:
 }
 
 export default async function HomePage() {
-  const { now, categories, home } = await loadHomepage();
+  const { now, categories, home } = await loadHomepage(true);
   const cat = (a: Article) => categoryBySlug(categories, a.category);
 
   if (!home.lead) {
@@ -137,6 +144,7 @@ export default async function HomePage() {
   return (
     <>
       <JsonLd />
+      <ReaderActivityBeacon eventType="homepage_visit" />
       <div className="flex flex-col">
         {/* 1. Leaderboard: tablet and desktop only (the mobile order starts with the lead). */}
         <AdSlot slot="leaderboard" now={now} className="hidden sm:block" />

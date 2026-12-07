@@ -41,12 +41,23 @@ export type Homepage = {
 
 const isPortrait = (a: Article) => !!a.image && a.image.height > a.image.width;
 
-/** `articles` must be published and sorted newest first. Picks that aren't in `articles` (not live) are ignored. */
+export type BuildHomepageOptions = {
+  /**
+   * When true, respects the incoming article ranking order (e.g. personalized/rotated
+   * per reader device) instead of re-sorting by publishedAt or locking to `featured`.
+   */
+  preserveOrder?: boolean;
+};
+
+/** `articles` must be published and sorted newest first (or pre-ranked when `preserveOrder` is true). Picks that aren't in `articles` (not live) are ignored. */
 export function buildHomepage(
   articles: Article[],
   categories: Category[],
   picks: Partial<FrontPagePicks> = {},
+  options: BuildHomepageOptions = {},
 ): Homepage {
+  const { preserveOrder = false } = options;
+  const orderIndex = new Map(articles.map((a, i) => [a.id, i]));
   const used = new Set<string>();
   const take = <T extends Article | null | undefined>(a: T): T => {
     if (a) used.add(a.id);
@@ -71,7 +82,7 @@ export function buildHomepage(
 
   const lead = take(
     pinnedLead ??
-      articles.find((a) => open(a) && a.featured && a.image) ??
+      (preserveOrder ? undefined : articles.find((a) => open(a) && a.featured && a.image)) ??
       articles.find((a) => open(a) && a.image) ??
       articles.find(open) ??
       null,
@@ -80,13 +91,17 @@ export function buildHomepage(
 
   const latest = unused().slice(0, 5).map(take);
 
-  // Automatic top stories: one per category where possible (newest first), then fill.
+  // Automatic top stories: one per category where possible (newest first, or ranked order when personalized), then fill.
   const emptySlots = pinnedTop.filter((a) => !a).length;
   const known = new Set(categories.map((c) => c.slug));
   const perCategory = categories
     .map((c) => preferImage(inCategory(c.slug)))
     .filter((a): a is Article => !!a)
-    .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .sort((a, b) =>
+      preserveOrder
+        ? (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0)
+        : Date.parse(b.publishedAt) - Date.parse(a.publishedAt),
+    )
     .slice(0, emptySlots);
   perCategory.forEach(take);
   const fill = unused()
